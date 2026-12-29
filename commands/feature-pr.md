@@ -1,14 +1,26 @@
 ---
-description: Move the current changes onto a fresh branch cut from development/develop/dev, commit them with a well-written message, push, open a pull request and show it in the browser. Run as /feature-pr <what was fixed and why>.
-argument-hint: <task description, e.g. "fix mobile view of the header because the menu overlaps the logo">
+description: Do a task (or take changes that are already made), put it on a fresh branch cut from development/develop/dev, commit with a well-written message, push, open a pull request and show it in the browser. Run as /feature-pr <task to do>, or with no text after doing the work.
+argument-hint: <task to do, e.g. "fix mobile view of the header because the menu overlaps the logo">
 disable-model-invocation: true
 ---
 
 # Feature PR
 
-Task description from the user: **$ARGUMENTS**
+Task from the user: **$ARGUMENTS**
 
-Take the uncommitted changes in the current repo, put them on a new branch based on the team's development branch, commit, push, open a PR and show it in the browser. Running this command is the user's go-ahead to push and create the PR, so don't ask for confirmation unless something below says to stop.
+Make sure the task is done, put it on a new branch based on the team's development branch, commit, push, open a PR and show it in the browser. Running this command is the user's go-ahead to do the task, push and create the PR, so don't ask for confirmation unless something below says to stop.
+
+## 0. Pick the mode
+
+Check `git status --porcelain=v1 -uall` first.
+
+- **Ship mode** (the working tree has changes): the work is already done. The task text, if any, describes those changes. Skip to step 1. If the task text clearly asks for something the changes don't contain, ask the user whether to do it on top of them or ship the changes as they are.
+- **Do mode** (clean working tree and a task text): the task still has to be done.
+  1. Run the git commands from step 1, find the base branch and pick the branch name as in step 2.
+  2. Cut the branch before writing any code: `git switch -c <branch> origin/<base>`. Then do the task on it like any other request: read the code, make the change, and run the repo's build, lint and tests where they exist. Verify the result works.
+  3. If the task is unclear, too big for one PR, or the build or tests fail and you can't fix them, stop and report. Leave the branch unpushed.
+  4. Review your own diff as in step 1's "Look at what is being committed". Then skip step 3, because you're already on the branch, and go on with step 4 (commit).
+- **Clean tree, no task text**: stop and tell the user there is nothing to put in a PR.
 
 ## 1. Inspect
 
@@ -22,7 +34,7 @@ git fetch origin --prune
 git log -10 --format='%s'
 ```
 
-- **No changes** (empty status): stop and tell the user there is nothing to put in a PR.
+- **No changes** (empty status): only expected in do mode (step 0). Otherwise stop and tell the user there is nothing to put in a PR.
 - **Find the base branch**: the first of `development`, `develop`, `dev` that exists, checking `origin/<name>` first (`git rev-parse --verify --quiet origin/<name>`), then the local branch. If none exist, stop and ask which branch to use.
 - **Local commits**: if the current branch is not the base and has commits that aren't on the base (`git log --oneline origin/<base>..HEAD`) and aren't pushed anywhere, list them and ask whether they should be cherry-picked onto the new branch too. Don't decide this alone.
 - **Look at what is being committed**: read `git diff HEAD` and the untracked files. If something looks like it doesn't belong (`.env`, credentials, secrets, build output, large binaries, debug leftovers, stray scratch files), stop and ask before including it. If changes clearly belong to unrelated tasks, point that out and ask whether to include them all.

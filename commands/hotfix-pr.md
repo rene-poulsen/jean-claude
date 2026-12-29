@@ -1,14 +1,26 @@
 ---
-description: Ship an urgent fix to production - move the current changes onto a hotfix branch cut from main/master, commit with a message that explains the bug and the fix, push, open a PR to main plus a back-merge PR to development, and show them in the browser. Run as /hotfix-pr <the bug and what caused it>.
-argument-hint: <bug description, e.g. "payment page crashes for logged-out users because the session is read before the null check">
+description: Ship an urgent fix to production - fix the bug (or take a fix that's already made) on a hotfix branch cut from main/master, commit with a message that explains the bug and the fix, push, open a PR to main plus a back-merge PR to development, and show them in the browser. Run as /hotfix-pr <the bug to fix>, or with no text after doing the fix.
+argument-hint: <bug to fix, e.g. "payment page crashes for logged-out users">
 disable-model-invocation: true
 ---
 
 # Hotfix PR
 
-Bug description from the user: **$ARGUMENTS**
+Bug from the user: **$ARGUMENTS**
 
-Take the uncommitted changes in the current repo (an urgent fix for what's live), put them on a hotfix branch based on the production branch, commit, push, and open two PRs: one into production and one that brings the fix back into the development branch, so it isn't lost at the next release. Running this command is the user's go-ahead to push and create the PRs, so don't ask for confirmation unless something below says to stop.
+Make sure the bug is fixed (an urgent fix for what's live), put the fix on a hotfix branch based on the production branch, commit, push, and open two PRs: one into production and one that brings the fix back into the development branch, so it isn't lost at the next release. Running this command is the user's go-ahead to fix the bug, push and create the PRs, so don't ask for confirmation unless something below says to stop.
+
+## 0. Pick the mode
+
+Check `git status --porcelain=v1 -uall` first.
+
+- **Ship mode** (the working tree has changes): the fix is already made. The bug text, if any, describes it. Skip to step 1. If the bug text clearly describes a bug the changes don't touch, ask the user whether to fix it on top of them or ship the changes as they are.
+- **Do mode** (clean working tree and a bug text): the bug still has to be fixed, against the code that is live.
+  1. Run the git commands from step 1, find the production and development branches and pick the branch name as in step 2.
+  2. Cut the branch from production before writing any code: `git switch -c <branch> origin/<prod>`. Then fix the bug on it: trace it, find the cause, make the smallest change that fixes the cause, and run the repo's build, lint and tests where they exist. Verify the fix works.
+  3. If you can't find the cause, the fix would be large or risky, or the build or tests fail and you can't fix them, stop and report what you found. Leave the branch unpushed.
+  4. Review your own diff as in step 1's "Look at what is being committed" (remove any debug logging you added). Then skip step 3, because you're already on the branch, and go on with step 4 (commit).
+- **Clean tree, no bug text**: stop and tell the user there is nothing to put in a PR.
 
 ## 1. Inspect
 
@@ -22,7 +34,7 @@ git fetch origin --prune
 git log -10 --format='%s'
 ```
 
-- **No changes** (empty status): stop and tell the user there is nothing to put in a PR.
+- **No changes** (empty status): only expected in do mode (step 0). Otherwise stop and tell the user there is nothing to put in a PR.
 - **Find the production branch**: `main` or `master`, whichever exists, checking `origin/<name>` first (`git rev-parse --verify --quiet origin/<name>`), then the local branch. If neither exists, stop and ask which branch is live.
 - **Find the development branch**: the first of `development`, `develop`, `dev` that exists, the same way. If none exists, skip the back-merge PR in step 6 and mention it in the report.
 - **Local commits**: if the current branch has commits that aren't on the production branch (`git log --oneline origin/<prod>..HEAD`) and aren't pushed anywhere, list them and ask whether they belong in the hotfix. Don't decide this alone. Commits that are only on the development branch must not be carried into a hotfix.
