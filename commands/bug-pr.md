@@ -1,14 +1,26 @@
 ---
-description: Move the current bug-fix changes onto a fresh bugfix branch cut from development/develop/dev, commit them with a message that explains the bug and the fix, push, open a pull request and show it in the browser. Run as /bug-pr <the bug and what caused it>.
-argument-hint: <bug description, e.g. "checkout button does nothing on Safari because the click handler uses optional chaining on an old target">
+description: Fix a bug (or take a fix that's already made), put it on a fresh bugfix branch cut from development/develop/dev, commit with a message that explains the bug and the fix, push, open a pull request and show it in the browser. Run as /bug-pr <the bug to fix>, or with no text after doing the fix.
+argument-hint: <bug to fix, e.g. "checkout button does nothing on Safari">
 disable-model-invocation: true
 ---
 
 # Bug PR
 
-Bug description from the user: **$ARGUMENTS**
+Bug from the user: **$ARGUMENTS**
 
-Take the uncommitted changes in the current repo (a bug fix), put them on a new branch based on the team's development branch, commit, push, open a PR and show it in the browser. Running this command is the user's go-ahead to push and create the PR, so don't ask for confirmation unless something below says to stop.
+Make sure the bug is fixed, put the fix on a new branch based on the team's development branch, commit, push, open a PR and show it in the browser. Running this command is the user's go-ahead to fix the bug, push and create the PR, so don't ask for confirmation unless something below says to stop.
+
+## 0. Pick the mode
+
+Check `git status --porcelain=v1 -uall` first.
+
+- **Ship mode** (the working tree has changes): the fix is already made. The bug text, if any, describes it. Skip to step 1. If the bug text clearly describes a bug the changes don't touch, ask the user whether to fix it on top of them or ship the changes as they are.
+- **Do mode** (clean working tree and a bug text): the bug still has to be fixed.
+  1. Run the git commands from step 1, find the base branch and pick the branch name as in step 2.
+  2. Cut the branch before writing any code: `git switch -c <branch> origin/<base>`. Then fix the bug on it: reproduce or trace it, find the cause, make the smallest change that fixes the cause, and run the repo's build, lint and tests where they exist. Verify the fix works.
+  3. If you can't find the cause, the fix would be large or risky, or the build or tests fail and you can't fix them, stop and report what you found. Leave the branch unpushed.
+  4. Review your own diff as in step 1's "Look at what is being committed" (remove any debug logging you added). Then skip step 3, because you're already on the branch, and go on with step 4 (commit).
+- **Clean tree, no bug text**: stop and tell the user there is nothing to put in a PR.
 
 ## 1. Inspect
 
@@ -22,7 +34,7 @@ git fetch origin --prune
 git log -10 --format='%s'
 ```
 
-- **No changes** (empty status): stop and tell the user there is nothing to put in a PR.
+- **No changes** (empty status): only expected in do mode (step 0). Otherwise stop and tell the user there is nothing to put in a PR.
 - **Find the base branch**: the first of `development`, `develop`, `dev` that exists, checking `origin/<name>` first (`git rev-parse --verify --quiet origin/<name>`), then the local branch. If none exist, stop and ask which branch to use.
 - **Local commits**: if the current branch is not the base and has commits that aren't on the base (`git log --oneline origin/<base>..HEAD`) and aren't pushed anywhere, list them and ask whether they should be cherry-picked onto the new branch too. Don't decide this alone.
 - **Look at what is being committed**: read `git diff HEAD` and the untracked files. If something looks like it doesn't belong (`.env`, credentials, secrets, build output, large binaries, debug leftovers such as `console.log` added while hunting the bug, stray scratch files), stop and ask before including it. If changes clearly go beyond fixing this bug, point that out and ask whether to include them all.
